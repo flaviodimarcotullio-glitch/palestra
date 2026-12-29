@@ -27,3 +27,7 @@ nav[hidden]{display:none}
 .timer{font-size:3rem;font-variant-numeric:tabular-nums;text-align:center;font-weight:700}
 .alert{border-color:var(--bad);border-width:2px}.note{border-color:var(--warn)}
 :focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+/* Safari iOS: il campo data ha una larghezza propria e sborda */
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:48px;text-align:center}
+input[type=date]::-webkit-date-and-time-value{margin:0;text-align:center;min-height:1.4em}
+.row>div{min-width:0}
