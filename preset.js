@@ -2,15 +2,15 @@
 // Macchine riconosciute da foto della sala: nomi come nella descrizione delle foto. n = numeri delle foto (IMG_xxxx).
 const PHOTO_MAP={};
 for(const [code,name,type,...n] of [
- ['G-chest','Converging Chest Press','chest',2060,2068],['G-row','Seated Row','row',2055],['G-high','Diverging High Pulldown','lat',2056],
- ['G-pec','Pec / Rear Delt (Pec/Del)','delt',2057],['G-press','Leg Press','press',2063],['G-curl','Seated Leg Curl','curl',2053,2064],
- ['G-ext','Leg Extension','ext',2054,2074],['G-glute','Glute Extension','glute',2058],['G-thigh','Inner / Outer Thigh','thigh',2062],['G-abs','Abdominal','abs',2061,2066]
+ ['G-chest','Prensa de pecho convergente','chest',2060,2068],['G-row','Remo Sentado','row',2055],['G-high','Dorsal en polea alta divergente','lat',2056],
+ ['G-pec','Combinado Pec/Del','delt',2057],['G-press','Prensa de Piernas','press',2063],['G-curl','Flexión de Piernas Sentado','curl',2053,2064],
+ ['G-ext','Extensión de Piernas','ext',2054,2074],['G-glute','Extensión de Glúteos','glute',2058],['G-thigh','Muslo Interior / Exterior','thigh',2062],['G-abs','Abdominal','abs',2061,2066]
 ]){MACHINES.push(M('Foto',code,name,type));n.forEach(x=>PHOTO_MAP[x]=code)}
 Object.assign(EQUIP,{fts:'FTS Glide (cavi)',pd304:'Pulldown 304',assist:'Dip/Chin Assist 320'});
 const B=['back'],SH=['back','shoulder'];
 // real = postazione vera (non va sostituita); alt = solo come alternativa
 LIB.push(
- E('pd304','Pulldown 304','🔻','pull','pd304',2,'12','Cosce ferme, barra verso il petto.',{pat:'vpull',ask:['shoulder'],load:1,real:1}),
+ E('pd304','Pulldown 304','🔻','pull','pd304',2,'12','Cosce ferme, barra alla parte alta del petto, mai dietro il collo.',{pat:'vpull',ask:['shoulder'],load:1,real:1}),
  E('ftsrow','FTS Glide · remata ai cavi','🚣','pull','fts',2,'12','Busto fermo, gomiti indietro.',{pat:'hpull',ask:B,load:1,real:1,alt:1}),
  E('ftschest','FTS Glide · spinta petto ai cavi','💪','push','fts',2,'12','Un piede avanti, busto fermo.',{pat:'hpush',ask:SH,load:1,real:1,alt:1}),
  E('pallof','FTS Glide · Pallof press','🎯','core','fts',2,'8 per lato','Di fianco al cavo, spingi avanti senza ruotare.',{pat:'trunk',ask:B,load:1,real:1,alt:1}),

@@ -200,6 +200,19 @@ function pathView(){
  <h2>🗓️ Prossime sedute</h2><div class="card">${nextDays(p.days,today,p.days).map(d=>{const n=session(d,k);if(n.type==='strength')k++;return `<details><summary>${n.type==='strength'?'💪':'🌿'} ${new Date(d+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'short'})}</summary>${rows(n.list)}</details>`}).join('')}</div>
  <h2>📅 Settimane</h2><div class="card">${Array.from({length:ph.total},(_,i)=>{const w=i+1,c=by[w]?.size||0;return `<div class="ex"><span class="ic">${c>=p.days?'✅':c?'🟡':w===ph.week?'🔵':'⚪'}</span><div><b>Settimana ${w}</b><span class="mut">${c}/${p.days} sedute</span></div></div>`}).join('')}</div>`;
 }
+let packMsg='';
+function usePreset(){
+ let i=S.gyms.findIndex(x=>x.id===PRESET.id);
+ if(i<0)i=S.gyms.push(structuredClone(PRESET))-1;
+ S.gym=i;S.type=null;
+}
+async function importPack(file){
+ try{const d=JSON.parse(await file.text());if(d.palestraFoto!==1)throw 0;
+  const ok=Object.entries(d.photos).filter(([,v])=>typeof v==='string'&&v.startsWith('data:image/'));
+  ok.forEach(([k,v])=>S.photos[k]=v);usePreset();save();packMsg=`✅ ${ok.length} foto abbinate`;
+ }catch{packMsg='❌ File non valido'}
+ render();
+}
 function gymView(){
  const g=S.gyms[S.gym],p=S.profile,line=g.line||'Vitality';
  const loaded=S.gyms.some(x=>x.id===PRESET.id);
@@ -209,6 +222,7 @@ function gymView(){
  const pickE=keys=>keys.map(k=>[k,EQUIP[k]]);
  view.innerHTML=`<h1>🏢 Palestra</h1>
  ${S.gyms.length>1?`<label for="sel">Attiva</label><select id="sel">${S.gyms.map((x,i)=>`<option value="${i}" ${i===S.gym?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}
+ <button type="button" class="pri" id="pack">📦 Importa pacchetto foto</button><input id="packf" type="file" accept=".json,application/json" hidden><p id="packr" class="mut" role="status">${esc(packMsg)}</p>
  ${loaded?'':'<button type="button" class="pri" id="preset">📥 Carica le macchine dalle foto</button>'}
  ${g.id===PRESET.id?'<button type="button" class="pri" id="bulk">📷 Abbina le mie foto</button><input id="bulkf" type="file" accept="image/*" multiple hidden><p id="bulkr" class="mut" role="status"></p>':''}
  <label for="gn">Nome</label><input id="gn" value="${esc(g.name)}">
@@ -228,7 +242,8 @@ function gymView(){
  $('#madd').onclick=async()=>{const name=$('#mn').value.trim(),f=$('#mp').files[0];if(!name){$('#mn').focus();return}
   const m={code:'C'+Date.now(),name,type:$('#mt').value};if(f)try{S.photos[m.code]=await shrink(f)}catch{}
   S.custom.push(m);addMachine(m);g.equip.push(m.code);g.line='Mie';save();render()};
- const pre=$('#preset');if(pre)pre.onclick=()=>{S.gyms.push(structuredClone(PRESET));S.gym=S.gyms.length-1;S.type=null;save();render()};
+ $('#pack').onclick=()=>$('#packf').click();$('#packf').onchange=e=>importPack(e.target.files[0]);
+ const pre=$('#preset');if(pre)pre.onclick=()=>{usePreset();save();render()};
  const bulk=$('#bulk');if(bulk){bulk.onclick=()=>$('#bulkf').click();$('#bulkf').onchange=async e=>{let ok=0,no=0;const seen=new Set();
   for(const f of e.target.files){const id=PHOTO_MAP[(f.name.match(/IMG_(\d+)/i)||[])[1]];if(!id){no++;continue}
    if(seen.has(id))continue;try{S.photos[id]=await shrink(f);seen.add(id);ok++}catch{no++}}

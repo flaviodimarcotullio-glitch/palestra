@@ -96,8 +96,22 @@ function swap(x,used,profile,equip,blocked={}){
   .filter(y=>y.kind===x.kind&&!used.includes(y.id)&&!blocked[y.id]&&status(y,profile)==='ok');
  return pool.find(y=>y.pat&&y.pat===x.pat)||pool[0]||null;
 }
+// Pacco pesi letto sulle foto: piastre in kg più l'aggiunta di 2 kg
+const PLATES=[0,5,9,14,18,23,27,32,36,41,45,50,54,59,64,68,73,77,82,86,91];
+const STACK=[...new Set(PLATES.flatMap(p=>[p,p+2]))].sort((a,b)=>a-b);
+function snap(sg,w){
+ if(!sg||sg.why==='➡️'||w>STACK.at(-1))return sg;
+ const kg=sg.kg>w?STACK.find(v=>v>=sg.kg):[...STACK].reverse().find(v=>v<=sg.kg&&v>0);
+ return {...sg,kg:kg??sg.kg};
+}
 // Suggerimento carico dall'ultima volta, esercizio per esercizio.
 function suggest(history,id,assist){
+ const sg=rawSuggest(history,id,assist);
+ if(!sg||!String(id).startsWith('G-'))return sg;
+ const e=[...history].reverse().flatMap(h=>h.ex).find(x=>x.id===id&&x.sets.some(s=>s.done&&+s.kg));
+ return snap(sg,Math.max(...e.sets.filter(s=>s.done).map(s=>+s.kg||0)));
+}
+function rawSuggest(history,id,assist){
  for(let i=history.length-1;i>=0;i--){
   const h=history[i], e=h.ex.find(x=>x.id===id);
   if(!e)continue;
