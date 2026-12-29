@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Palestra">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111316" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Palestra</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="view"></main>
+<nav id="tabs" aria-label="Sezioni">
+ <button type="button" data-go="today"><span aria-hidden="true">🏋️</span>Oggi</button>
+ <button type="button" data-go="path"><span aria-hidden="true">📈</span>Percorso</button>
+ <button type="button" data-go="gym"><span aria-hidden="true">🏢</span>Palestra</button>
+ <button type="button" data-go="me"><span aria-hidden="true">👤</span>Io</button>
+</nav>
+<script src="plan.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

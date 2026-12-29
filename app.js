@@ -1,0 +1,157 @@
+'use strict';
+const KEY='palestra.v1';
+const BASE={profile:null,gyms:[{name:'La mia palestra',equip:['bike','walk','mat']}],gym:0,history:[],live:null,minutes:60,type:null};
+let S=load();
+function load(){try{return {...BASE,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return structuredClone(BASE)}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{alert('Spazio non disponibile: dati non salvati.')}}
+const $=s=>document.querySelector(s), view=$('#view');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tab='today', tick=null, lock=null;
+
+function go(t){tab=t;render();scrollTo(0,0)}
+function render(){
+ clearInterval(tick);
+ $('#tabs').hidden=!S.profile||!!S.live;
+ document.querySelectorAll('nav button').forEach(b=>b.dataset.go===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ if(!S.profile)return profileView(true);
+ if(S.live)return liveView();
+ ({today:todayView,path:pathView,gym:gymView,me:()=>profileView(false)})[tab]();
+}
+const chips=(name,opts,sel,multi)=>`<div class="row" data-group="${name}" ${multi?'data-multi':''}>${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${multi?sel.includes(v):String(sel)===String(v)}">${l}</button>`).join('')}</div>`;
+
+function profileView(first){
+ const p=S.profile||{goal:'habit',exp:'0',days:5,limits:[],cleared:false,start:isoDay(),end:''};
+ const end=p.end||isoDay(new Date(Date.now()+105*DAY));
+ view.innerHTML=`<h1>${first?'👋 Iniziamo':'👤 Io'}</h1>
+ <form id="pf" novalidate>
+ <div class="card">
+  <fieldset><legend>🎯 Obiettivo</legend>${chips('goal',[['habit','Costanza'],['muscle','Massa'],['joints','Schiena e ginocchia'],['fit','Fiato']],p.goal)}</fieldset>
+  <label for="end">Entro il</label><input id="end" type="date" required value="${end}">
+  <fieldset><legend>Esperienza</legend>${chips('exp',[['0','Quasi zero'],['1','Un po’'],['2','Buona']],p.exp)}</fieldset>
+  <fieldset><legend>Giorni a settimana</legend>${chips('days',[[2,'2'],[3,'3'],[4,'4'],[5,'5']],p.days)}</fieldset>
+ </div>
+ <div class="card">
+  <div class="row"><div><label for="age">Età</label><input id="age" inputmode="numeric" required value="${esc(p.age)}"></div>
+  <div><label for="h">Altezza cm</label><input id="h" inputmode="numeric" required value="${esc(p.height)}"></div>
+  <div><label for="w">Peso kg</label><input id="w" inputmode="decimal" required value="${esc(p.weight)}"></div></div>
+  <label for="sex">Sesso</label><select id="sex">${[['','Preferisco non dirlo'],['m','Uomo'],['f','Donna']].map(([v,l])=>`<option value="${v}" ${p.sex===v?'selected':''}>${l}</option>`).join('')}</select>
+ </div>
+ <div class="card note">
+  <fieldset><legend>⚠️ Limiti</legend>${chips('limits',[['back','Schiena'],['knee','Ginocchia'],['shoulder','Spalle'],['heart','Cuore / pressione']],p.limits,true)}</fieldset>
+  <fieldset><legend>🩺 Un medico o fisio ti ha dato l’ok ai pesi?</legend>${chips('cleared',[['no','Non ancora'],['yes','Sì']],p.cleared?'yes':'no')}</fieldset>
+  <p class="mut">Prima di iniziare compila il <a href="https://vancouver.ca/files/cov/parq-plus.pdf" target="_blank" rel="noopener">PAR-Q+</a>. L’app non è un parere medico.</p>
+ </div>
+ <p id="err" class="mut" role="alert"></p>
+ <button class="pri">${first?'Crea il mio piano':'Salva'}</button></form>
+ ${first?'':`<div class="card" style="margin-top:16px"><h2>💾 Dati</h2><p class="mut">Restano solo su questo telefono.</p><div class="row"><button type="button" id="exp">Esporta</button><button type="button" id="imp">Importa</button></div><input id="file" type="file" accept="application/json" hidden></div>`}`;
+ const val={goal:p.goal,exp:p.exp,days:p.days,limits:[...p.limits],cleared:p.cleared?'yes':'no'};
+ bindChips(val);
+ $('#pf').onsubmit=e=>{e.preventDefault();
+  const n=id=>parseFloat($('#'+id).value.replace(',','.'));
+  const age=n('age'),height=n('h'),weight=n('w');
+  if(!(age>=16&&age<=95&&height>=120&&height<=230&&weight>=35&&weight<=250&&$('#end').value>isoDay())){$('#err').textContent='❌ Controlla età (16-95), altezza, peso e data.';return}
+  S.profile={goal:val.goal,exp:val.exp,days:+val.days,limits:val.limits,cleared:val.cleared==='yes'&&true,age,height,weight,sex:$('#sex').value,start:p.start,end:$('#end').value};
+  save();go(first?'gym':'today')};
+ if(!first){
+  $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='palestra-backup.json';a.click()};
+  $('#imp').onclick=()=>$('#file').click();
+  $('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.profile||!Array.isArray(d.history)||!Array.isArray(d.gyms))throw 0;S={...BASE,...d};save();go('today')}catch{alert('File non valido.')}};
+ }
+}
+function bindChips(val,after){
+ view.querySelectorAll('[data-group]').forEach(g=>g.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;const k=g.dataset.group,v=b.dataset.v;
+  if('multi' in g.dataset){const i=val[k].indexOf(v);i<0?val[k].push(v):val[k].splice(i,1);b.setAttribute('aria-pressed',i<0)}
+  else{val[k]=v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}
+  after?.(k,v)});
+}
+function session(date){
+ const g=S.gyms[S.gym],p=S.profile,ph=phase(p.start,p.end,date);
+ const type=(date===isoDay()&&S.type?.date===date&&S.type.v)||dayType(p.days,date);
+ return {ph,type,list:buildSession({profile:p,equip:g.equip,minutes:S.minutes,type,k:ph.k,seed:S.history.length})};
+}
+const rows=l=>l.map(x=>`<div class="ex"><span class="ic" aria-hidden="true">${x.ic}</span><div><b>${x.n}</b><span class="mut">${x.sets} × ${x.reps}</span></div></div>`).join('');
+function calLink(date,list){
+ const d=date.replaceAll('-','');
+ const q=new URLSearchParams({action:'TEMPLATE',text:'🏋️ Palestra',dates:`${d}T073000/${d}T${S.minutes===60?'083000':S.minutes===45?'081500':'080000'}`,details:list.map(x=>`${x.ic} ${x.n} ${x.sets}×${x.reps}`).join('\n')});
+ return 'https://calendar.google.com/calendar/render?'+q;
+}
+function todayView(){
+ const today=isoDay(),s=session(today),done=S.history.some(h=>h.date===today);
+ let next=new Date();do{next.setDate(next.getDate()+1)}while([0,6].includes(next.getDay()));
+ const t=isoDay(next),n=session(t);
+ const p=S.profile;
+ view.innerHTML=`<h1>🏋️ Oggi ${done?'✅':''}</h1>
+ <p class="mut">Sett. ${s.ph.week}/${s.ph.total} · ${s.ph.name} · ${esc(S.gyms[S.gym].name)}</p>
+ ${p.limits.includes('heart')&&!p.cleared?'<div class="card alert">🛑 Cuore o pressione: parla con un medico prima di allenarti.</div>':''}
+ ${p.cleared?'':'<div class="card note">⚠️ Senza ok medico: seduta prudente.</div>'}
+ <fieldset><legend>⏱️ Minuti</legend>${chips('minutes',[[30,'30'],[45,'45'],[60,'60']],S.minutes)}</fieldset>
+ <fieldset><legend>Tipo</legend>${chips('type',[['strength','💪 Forza'],['light','🌿 Leggera']],s.type)}</fieldset>
+ <div class="card">${rows(s.list)}</div>
+ ${p.limits.includes('heart')&&!p.cleared?'':'<button type="button" class="pri" id="start">▶️ Inizia</button>'}
+ <div class="card" style="margin-top:16px"><h2>📅 Prossima: ${next.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'short'})}</h2><p class="mut">${n.type==='strength'?'💪 Forza':'🌿 Leggera'} · ${n.list.length} esercizi</p><a class="btn" target="_blank" rel="noopener" href="${esc(calLink(t,n.list))}">➕ Metti in calendario</a></div>`;
+ bindChips({},(k,v)=>{if(k==='minutes')S.minutes=+v;else S.type={date:today,v};save();render()});
+ const st=$('#start');if(st)st.onclick=()=>{
+  S.live={date:today,i:0,rest:0,ex:s.list.map(x=>{const sg=x.load?suggest(S.history,x.id):null;return {...x,why:sg?.why||'',log:Array.from({length:x.sets},()=>({kg:sg?.kg??'',reps:parseInt(x.reps)||'',done:false}))}})};
+  save();wake();render();scrollTo(0,0)};
+}
+async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.live)wake()});
+function liveView(){
+ const L=S.live;
+ if(L.i>=L.ex.length)return endView();
+ const x=L.ex[L.i];
+ view.innerHTML=`<div class="bar" role="img" aria-label="Esercizio ${L.i+1} di ${L.ex.length}">${L.ex.map((_,i)=>`<i class="${i<L.i?'done':i===L.i?'now':''}"></i>`).join('')}</div>
+ <h1><span aria-hidden="true">${x.ic}</span> ${x.n}</h1>
+ <div class="card"><b>${x.sets} × ${x.reps}</b><p>${x.cue}</p>${x.load?'<p class="mut">Fermati con 3-4 ripetizioni ancora in canna.</p>':''}</div>
+ <div class="card">${x.load?`<div class="set mut"><span></span><span>kg ${x.why}</span><span>rip.</span><span></span></div>`:''}
+ ${x.log.map((s,i)=>`<div class="set"><b>${i+1}</b>${x.load?`<input aria-label="kg serie ${i+1}" inputmode="decimal" data-i="${i}" data-f="kg" value="${esc(s.kg)}"><input aria-label="ripetizioni serie ${i+1}" inputmode="numeric" data-i="${i}" data-f="reps" value="${esc(s.reps)}">`:'<span style="grid-column:span 2">Serie</span>'}<button type="button" data-done="${i}" aria-pressed="${s.done}" aria-label="Serie ${i+1} fatta">✓</button></div>`).join('')}</div>
+ <div class="card" id="restbox" hidden><div class="timer" id="clock" role="timer"></div><button type="button" class="pri" id="skip">⏭️ Salta recupero</button></div>
+ <div class="row"><button type="button" id="prev">⬅️</button><button type="button" id="quit">✖️ Esci</button></div>
+ <button type="button" class="pri" id="next">${L.i===L.ex.length-1?'🏁 Fine':'➡️ Avanti'}</button>
+ <button type="button" class="pri" id="pain" style="background:none;color:var(--bad);border-color:var(--bad)">🛑 Mi fa male</button>`;
+ view.querySelectorAll('input[data-f]').forEach(el=>el.oninput=()=>{x.log[el.dataset.i][el.dataset.f]=el.value.replace(',','.');save()});
+ view.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const s=x.log[b.dataset.done];s.done=!s.done;b.setAttribute('aria-pressed',s.done);L.rest=s.done&&x.load?Date.now()+90000:0;save();clock()});
+ const move=d=>{L.i=Math.max(0,L.i+d);L.rest=0;save();render();scrollTo(0,0)};
+ $('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);
+ $('#skip').onclick=()=>{L.rest=0;save();clock()};
+ $('#quit').onclick=()=>{if(confirm('Uscire senza salvare la seduta?')){S.live=null;lock?.release();save();render()}};
+ $('#pain').onclick=()=>{if(confirm('Salto questo esercizio. Se il dolore scende nella gamba, hai formicolio, debolezza o dolore al petto: fermati e senti un medico.')){x.log.forEach(s=>s.done=false);x.skipped=true;move(1)}};
+ function clock(){clearInterval(tick);const upd=()=>{const r=Math.ceil((L.rest-Date.now())/1000);$('#restbox').hidden=!(r>0);if(r>0)$('#clock').textContent=`${Math.floor(r/60)}:${String(r%60).padStart(2,'0')}`;else{clearInterval(tick)}};upd();tick=setInterval(upd,250)}
+ clock();
+}
+function endView(){
+ const scale=(id,l)=>`<label for="${id}">${l}: <output id="${id}o">0</output>/10</label><input id="${id}" type="range" min="0" max="10" value="0" data-o="${id}o">`;
+ view.innerHTML=`<h1>🏁 Com’è andata?</h1><form id="ef"><div class="card">${scale('effort','😮‍💨 Fatica')}${scale('back','🔙 Dolore schiena')}${scale('knee','🦵 Dolore ginocchia')}</div><button class="pri">💾 Salva seduta</button><button type="button" class="pri" id="back2" style="background:none;color:var(--ac)">⬅️ Torna</button></form>`;
+ view.querySelectorAll('[type=range]').forEach(r=>r.oninput=()=>$('#'+r.dataset.o).value=r.value);
+ $('#back2').onclick=()=>{S.live.i--;save();render()};
+ $('#ef').onsubmit=e=>{e.preventDefault();const L=S.live;
+  S.history.push({date:L.date,effort:+$('#effort').value,back:+$('#back').value,knee:+$('#knee').value,ex:L.ex.map(x=>({id:x.id,sets:x.log}))});
+  S.live=null;S.type=null;lock?.release();save();go('path')};
+}
+function pathView(){
+ const p=S.profile,ph=phase(p.start,p.end,isoDay()),by={};
+ S.history.forEach(h=>{const w=phase(p.start,p.end,h.date).week;(by[w]??=new Set()).add(h.date)});
+ const last=S.history.at(-1);
+ view.innerHTML=`<h1>📈 Percorso</h1><p class="mut">Fino al ${new Date(parseDay(p.end)).toLocaleDateString('it-IT',{timeZone:'UTC',day:'numeric',month:'long'})}</p>
+ ${last&&Math.max(last.back,last.knee)>=4?'<div class="card alert">🛑 Ultima seduta con dolore: riduco i carichi. Se continua, senti il medico.</div>':''}
+ <div class="card">${Array.from({length:ph.total},(_,i)=>{const w=i+1,c=by[w]?.size||0;return `<div class="ex"><span class="ic">${c>=p.days?'✅':c?'🟡':w===ph.week?'🔵':'⚪'}</span><div><b>Settimana ${w}</b><span class="mut">${c}/${p.days} sedute</span></div></div>`}).join('')}</div>`;
+}
+function gymView(){
+ const g=S.gyms[S.gym];
+ view.innerHTML=`<h1>🏢 Palestra</h1>
+ ${S.gyms.length>1?`<label for="sel">Attiva</label><select id="sel">${S.gyms.map((x,i)=>`<option value="${i}" ${i===S.gym?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}
+ <label for="gn">Nome</label><input id="gn" value="${esc(g.name)}">
+ <fieldset><legend>Cosa c’è</legend>${chips('equip',Object.entries(EQUIP),g.equip,true)}</fieldset>
+ <button type="button" class="pri" id="ok">✅ Fatto</button><button type="button" class="pri" id="add" style="background:none;color:var(--ac)">➕ Altra palestra</button>`;
+ view.querySelector('[data-group]').style.flexDirection='column';
+ bindChips({equip:g.equip},()=>save());
+ $('#gn').oninput=e=>{g.name=e.target.value;save()};
+ const sel=$('#sel');if(sel)sel.onchange=()=>{S.gym=+sel.value;save();render()};
+ $('#ok').onclick=()=>go('today');
+ $('#add').onclick=()=>{S.gyms.push({name:'Nuova palestra',equip:['mat']});S.gym=S.gyms.length-1;save();render()};
+}
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.go)};
+render();
+navigator.storage?.persist?.();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
