@@ -31,3 +31,6 @@ nav[hidden]{display:none}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:48px;text-align:center}
 input[type=date]::-webkit-date-and-time-value{margin:0;text-align:center;min-height:1.4em}
 .row>div{min-width:0}
+.mrow{display:flex;gap:8px;align-items:center;padding:4px 0}
+.mrow button{flex:1;min-width:0;text-align:left}.mrow small{display:block;color:var(--mut);font-weight:400}
+details summary{min-height:48px;display:flex;align-items:center;cursor:pointer;text-transform:capitalize}

@@ -65,10 +65,10 @@ function bindChips(val,after){
   else{val[k]=v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}
   after?.(k,v)});
 }
-function session(date){
+function session(date,offset=0){
  const g=S.gyms[S.gym],p=S.profile,ph=phase(p.start,p.end,date);
  const type=(date===isoDay()&&S.type?.date===date&&S.type.v)||dayType(p.days,date);
- return {ph,type,list:buildSession({profile:p,equip:g.equip,minutes:S.minutes,type,k:ph.k,seed:S.history.length})};
+ return {ph,type,list:buildSession({profile:p,equip:g.equip,minutes:S.minutes,type,k:ph.k,seed:S.history.length+offset})};
 }
 const rows=l=>l.map(x=>`<div class="ex"><span class="ic" aria-hidden="true">${x.ic}</span><div><b>${x.n}</b><span class="mut">${x.sets} × ${x.reps}</span></div></div>`).join('');
 function calLink(date,list){
@@ -78,13 +78,12 @@ function calLink(date,list){
 }
 function todayView(){
  const today=isoDay(),s=session(today),done=S.history.some(h=>h.date===today);
- let next=new Date();do{next.setDate(next.getDate()+1)}while([0,6].includes(next.getDay()));
- const t=isoDay(next),n=session(t);
+ const t=nextDays(S.profile.days,today,1)[0],next=new Date(t+'T12:00'),n=session(t,done?0:1);
  const p=S.profile;
  view.innerHTML=`<h1>🏋️ Oggi ${done?'✅':''}</h1>
  <p class="mut">Sett. ${s.ph.week}/${s.ph.total} · ${s.ph.name} · ${esc(S.gyms[S.gym].name)}</p>
  ${p.limits.includes('heart')&&!p.cleared?'<div class="card alert">🛑 Cuore o pressione: parla con un medico prima di allenarti.</div>':''}
- ${p.cleared?'':'<div class="card note">⚠️ Senza ok medico: seduta prudente.</div>'}
+ ${p.cleared||!p.limits.length?'':'<div class="card note">⚠️ Senza ok medico: seduta prudente.</div>'}
  <fieldset><legend>⏱️ Minuti</legend>${chips('minutes',[[30,'30'],[45,'45'],[60,'60']],S.minutes)}</fieldset>
  <fieldset><legend>Tipo</legend>${chips('type',[['strength','💪 Forza'],['light','🌿 Leggera']],s.type)}</fieldset>
  <div class="card">${rows(s.list)}</div>
@@ -92,9 +91,10 @@ function todayView(){
  <div class="card" style="margin-top:16px"><h2>📅 Prossima: ${next.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'short'})}</h2><p class="mut">${n.type==='strength'?'💪 Forza':'🌿 Leggera'} · ${n.list.length} esercizi</p><a class="btn" target="_blank" rel="noopener" href="${esc(calLink(t,n.list))}">➕ Metti in calendario</a></div>`;
  bindChips({},(k,v)=>{if(k==='minutes')S.minutes=+v;else S.type={date:today,v};save();render()});
  const st=$('#start');if(st)st.onclick=()=>{
-  S.live={date:today,i:0,rest:0,ex:s.list.map(x=>{const sg=x.load?suggest(S.history,x.id):null;return {...x,why:sg?.why||'',log:Array.from({length:x.sets},()=>({kg:sg?.kg??'',reps:parseInt(x.reps)||'',done:false}))}})};
+  S.live={date:today,i:0,rest:0,ex:s.list.map(prep)};
   save();wake();render();scrollTo(0,0)};
 }
+function prep(x){const sg=x.load?suggest(S.history,x.id):null;return {...x,why:sg?.why||'',log:Array.from({length:x.sets},()=>({kg:sg?.kg??'',reps:parseInt(x.reps)||'',done:false}))}}
 async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.live)wake()});
 function liveView(){
@@ -103,15 +103,16 @@ function liveView(){
  const x=L.ex[L.i];
  view.innerHTML=`<div class="bar" role="img" aria-label="Esercizio ${L.i+1} di ${L.ex.length}">${L.ex.map((_,i)=>`<i class="${i<L.i?'done':i===L.i?'now':''}"></i>`).join('')}</div>
  <h1><span aria-hidden="true">${x.ic}</span> ${x.n}</h1>
- <div class="card"><b>${x.sets} × ${x.reps}</b><p>${x.cue}</p>${x.load?'<p class="mut">Fermati con 3-4 ripetizioni ancora in canna.</p>':''}</div>
+ <div class="card"><b>${x.sets} × ${x.reps}</b>${x.muscles?` <span class="mut">· ${x.muscles}</span>`:''}<p>${x.cue}</p>${x.code?`<p class="mut">${x.code} · <a href="${x.url}" target="_blank" rel="noopener">📄 Scheda</a><br>Segui la targhetta sulla macchina.</p>`:''}${x.load?'<p class="mut">Fermati con 3-4 ripetizioni ancora in canna.</p>':''}</div>
  <div class="card">${x.load?`<div class="set mut"><span></span><span>kg ${x.why}</span><span>rip.</span><span></span></div>`:''}
  ${x.log.map((s,i)=>`<div class="set"><b>${i+1}</b>${x.load?`<input aria-label="kg serie ${i+1}" inputmode="decimal" data-i="${i}" data-f="kg" value="${esc(s.kg)}"><input aria-label="ripetizioni serie ${i+1}" inputmode="numeric" data-i="${i}" data-f="reps" value="${esc(s.reps)}">`:'<span style="grid-column:span 2">Serie</span>'}<button type="button" data-done="${i}" aria-pressed="${s.done}" aria-label="Serie ${i+1} fatta">✓</button></div>`).join('')}</div>
  <div class="card" id="restbox" hidden><div class="timer" id="clock" role="timer"></div><button type="button" class="pri" id="skip">⏭️ Salta recupero</button></div>
- <div class="row"><button type="button" id="prev">⬅️</button><button type="button" id="quit">✖️ Esci</button></div>
+ <div class="row"><button type="button" id="prev" aria-label="Indietro">⬅️</button>${x.kind==='cool'?'':'<button type="button" id="swap">🔄 Occupata</button>'}<button type="button" id="quit">✖️ Esci</button></div>
  <button type="button" class="pri" id="next">${L.i===L.ex.length-1?'🏁 Fine':'➡️ Avanti'}</button>
  <button type="button" class="pri" id="pain" style="background:none;color:var(--bad);border-color:var(--bad)">🛑 Mi fa male</button>`;
  view.querySelectorAll('input[data-f]').forEach(el=>el.oninput=()=>{x.log[el.dataset.i][el.dataset.f]=el.value.replace(',','.');save()});
  view.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const s=x.log[b.dataset.done];s.done=!s.done;b.setAttribute('aria-pressed',s.done);L.rest=s.done&&x.load?Date.now()+90000:0;save();clock()});
+ const sw=$('#swap');if(sw)sw.onclick=()=>{const y=swap(x,L.ex.map(e=>e.id).concat(L.swapped||[]),S.profile,S.gyms[S.gym].equip);if(!y){sw.textContent='Nessun’altra';sw.disabled=true;return}(L.swapped??=[]).push(x.id);L.ex[L.i]=prep(y);L.rest=0;save();render()};
  const move=d=>{L.i=Math.max(0,L.i+d);L.rest=0;save();render();scrollTo(0,0)};
  $('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);
  $('#skip').onclick=()=>{L.rest=0;save();clock()};
@@ -135,17 +136,28 @@ function pathView(){
  const last=S.history.at(-1);
  view.innerHTML=`<h1>📈 Percorso</h1><p class="mut">Fino al ${new Date(parseDay(p.end)).toLocaleDateString('it-IT',{timeZone:'UTC',day:'numeric',month:'long'})}</p>
  ${last&&Math.max(last.back,last.knee)>=4?'<div class="card alert">🛑 Ultima seduta con dolore: riduco i carichi. Se continua, senti il medico.</div>':''}
- <div class="card">${Array.from({length:ph.total},(_,i)=>{const w=i+1,c=by[w]?.size||0;return `<div class="ex"><span class="ic">${c>=p.days?'✅':c?'🟡':w===ph.week?'🔵':'⚪'}</span><div><b>Settimana ${w}</b><span class="mut">${c}/${p.days} sedute</span></div></div>`}).join('')}</div>`;
+ <h2>🗓️ Prossime sedute</h2><div class="card">${nextDays(p.days,isoDay(),p.days).map((d,i)=>{const n=session(d,i+1);return `<details><summary>${n.type==='strength'?'💪':'🌿'} ${new Date(d+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'short'})}</summary>${rows(n.list)}</details>`}).join('')}</div>
+ <h2>📅 Settimane</h2><div class="card">${Array.from({length:ph.total},(_,i)=>{const w=i+1,c=by[w]?.size||0;return `<div class="ex"><span class="ic">${c>=p.days?'✅':c?'🟡':w===ph.week?'🔵':'⚪'}</span><div><b>Settimana ${w}</b><span class="mut">${c}/${p.days} sedute</span></div></div>`}).join('')}</div>`;
 }
 function gymView(){
- const g=S.gyms[S.gym];
+ const g=S.gyms[S.gym],p=S.profile,line=g.line||'Resolute';
+ const mark={ok:'✅',ask:'⚠️',no:'⛔'},word={ok:'consentita',ask:'serve ok medico',no:'esclusa'};
+ const list=MACHINES.filter(m=>m.line===line);
+ const generic=['chest','lat','row','press','curl','ext','cable'];
+ const pickE=keys=>keys.map(k=>[k,EQUIP[k]]);
  view.innerHTML=`<h1>🏢 Palestra</h1>
  ${S.gyms.length>1?`<label for="sel">Attiva</label><select id="sel">${S.gyms.map((x,i)=>`<option value="${i}" ${i===S.gym?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}
  <label for="gn">Nome</label><input id="gn" value="${esc(g.name)}">
- <fieldset><legend>Cosa c’è</legend>${chips('equip',Object.entries(EQUIP),g.equip,true)}</fieldset>
+ <fieldset><legend>Cardio e accessori</legend>${chips('equip',pickE(Object.keys(EQUIP).filter(k=>!generic.includes(k))),g.equip,true)}</fieldset>
+ <fieldset><legend>Macchine Precor</legend>${chips('line',[['Resolute','Resolute (RSL)'],['Vitality','Vitality (VSL)']],line)}
+ <p class="mut">✅ sì · ⚠️ dopo ok medico · ⛔ no per i tuoi limiti</p>
+ <div class="row"><button type="button" id="all">Tutte</button><button type="button" id="none">Nessuna</button></div>
+ <div class="card" data-group="equip" data-multi style="margin-top:8px">${list.map(m=>{const st=status(machineEx(m),p);return `<div class="mrow"><span role="img" aria-label="${word[st]}">${mark[st]}</span><button type="button" data-v="${m.code}" aria-pressed="${g.equip.includes(m.code)}">${m.name}<small>${m.code} · ${TYPES[m.type][3]}</small></button></div>`}).join('')}</div></fieldset>
+ <details><summary>Altre marche (macchine generiche)</summary><fieldset>${chips('equip',pickE(generic),g.equip,true)}</fieldset></details>
  <button type="button" class="pri" id="ok">✅ Fatto</button><button type="button" class="pri" id="add" style="background:none;color:var(--ac)">➕ Altra palestra</button>`;
- view.querySelector('[data-group]').style.flexDirection='column';
- bindChips({equip:g.equip},()=>save());
+ bindChips({equip:g.equip,line},(k,v)=>{if(k==='line'){g.line=v;save();const y=scrollY;render();scrollTo(0,y)}else save()});
+ $('#all').onclick=()=>{g.equip=[...new Set(g.equip.concat(list.map(m=>m.code)))];save();render()};
+ $('#none').onclick=()=>{g.equip=g.equip.filter(c=>!list.some(m=>m.code===c));save();render()};
  $('#gn').oninput=e=>{g.name=e.target.value;save()};
  const sel=$('#sel');if(sel)sel.onchange=()=>{S.gym=+sel.value;save();render()};
  $('#ok').onclick=()=>go('today');

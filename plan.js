@@ -1,10 +1,11 @@
 'use strict';
 // Libreria esercizi. eq: attrezzo richiesto. clear: solo dopo ok medico. back/knee: da escludere se c'è il limite.
-const EQUIP={bike:'Cyclette',walk:'Tapis roulant',mat:'Tappetino',band:'Elastici',db:'Manubri',bench:'Panca',chest:'Chest press',lat:'Lat machine',row:'Pulley / rematore',press:'Leg press',curl:'Leg curl',cable:'Cavi',ext:'Leg extension'};
-const E=(id,n,ic,kind,eq,sets,reps,cue,o={})=>({id,n,ic,kind,eq,sets,reps,cue,...o});
+const EQUIP={bike:'Cyclette',walk:'Tapis roulant',ellip:'Ellittica',mat:'Tappetino',band:'Elastici',db:'Manubri',bench:'Panca',chest:'Chest press',lat:'Lat machine',row:'Pulley / rematore',press:'Leg press',curl:'Leg curl',cable:'Cavi',ext:'Leg extension'};
+const E=(id,n,ic,kind,eq,sets,reps,cue,o={})=>({id,n,ic,kind,eq,sets,reps,cue,ask:[],no:[],...o});
 const LIB=[
  E('bike','Cyclette','🚴','warm','bike',1,'10 min','Sella alta, ritmo da poter parlare.'),
  E('walk','Camminata','🚶','warm','walk',1,'10 min','Piano, senza pendenza.'),
+ E('ellip','Ellittica','🏃','warm','ellip',1,'10 min','Passo regolare, poca resistenza.'),
  E('march','Marcia sul posto','🚶','warm',null,1,'8 min','Passo tranquillo, braccia sciolte.'),
  E('tilt','Basculamento del bacino','🧘','core','mat',2,'8','Appiattisci piano la zona lombare, 5 s.'),
  E('bird','Bird-dog','🐕','core','mat',2,'5 per lato','Schiena ferma. Asciugamano sotto le ginocchia.'),
@@ -13,18 +14,18 @@ const LIB=[
  E('bridge','Ponte glutei','🌉','legs','mat',2,'10','Sali fino alla linea spalle-ginocchia, non oltre.'),
  E('clam','Apertura anche con elastico','🦪','legs','band',2,'12 per lato','Su un fianco, bacino fermo.'),
  E('abd','Abduzione anca in piedi','🦵','legs',null,2,'10 per lato','Appoggiati, busto dritto.'),
- E('press','Leg press, corsa corta','🦵','legs','press',2,'12','Schiena aderente, ginocchia solo nel range senza fastidio.',{clear:1,load:1}),
- E('lcurl','Leg curl','🦵','legs','curl',2,'12','Lento, senza inarcare.',{clear:1,load:1}),
- E('lext','Leg extension','🦵','legs','ext',2,'12','Carico leggero, range comodo.',{clear:1,load:1,knee:1}),
- E('squat','Squat a corpo libero','🏋️','legs',null,2,'10','Scendi solo quanto è comodo.',{clear:1,knee:1,back:1}),
- E('chest','Chest press','💪','push','chest',2,'12','Schiena appoggiata, gomiti sotto le spalle.',{load:1}),
- E('wall','Piegamenti al muro','🧱','push',null,2,'10','Corpo dritto come una tavola.'),
- E('lat','Lat machine avanti','🔻','pull','lat',2,'12','Barra al petto, busto quasi verticale.',{load:1}),
- E('row','Pulley basso','🚣','pull','row',2,'12','Busto fermo, tirano le braccia e le scapole.',{load:1}),
- E('brow','Rematore con elastico','🎗️','pull','band',2,'12','In piedi o seduto, schiena neutra.'),
- E('bicep','Curl manubri da seduto','💪','arms','db',2,'12','Schienale appoggiato.',{load:1}),
- E('tri','Tricipiti ai cavi','⬇️','arms','cable',2,'12','Gomiti fermi ai fianchi.',{load:1}),
- E('ohp','Spinte sopra la testa','🙆','push','db',2,'10','Senza inarcare.',{clear:1,load:1,back:1,shoulder:1}),
+ E('press','Leg press, corsa corta','🦵','legs','press',2,'12','Schiena aderente, ginocchia solo nel range senza fastidio.',{pat:'quad',ask:['back','knee'],load:1}),
+ E('lcurl','Leg curl','🦵','legs','curl',2,'12','Lento, senza inarcare.',{pat:'ham',ask:['back','knee'],load:1}),
+ E('lext','Leg extension','🦵','legs','ext',2,'12','Carico leggero, range comodo.',{pat:'quad',ask:['back'],no:['knee'],load:1}),
+ E('squat','Squat a corpo libero','🏋️','legs',null,2,'10','Scendi solo quanto è comodo.',{pat:'quad',no:['knee','back']}),
+ E('chest','Chest press','💪','push','chest',2,'12','Schiena appoggiata, gomiti sotto le spalle.',{pat:'hpush',ask:['shoulder'],load:1}),
+ E('wall','Piegamenti al muro','🧱','push',null,2,'10','Corpo dritto come una tavola.',{pat:'hpush'}),
+ E('lat','Lat machine avanti','🔻','pull','lat',2,'12','Barra al petto, busto quasi verticale.',{pat:'vpull',ask:['shoulder'],load:1}),
+ E('row','Pulley basso','🚣','pull','row',2,'12','Busto fermo, tirano le braccia e le scapole.',{pat:'hpull',load:1}),
+ E('brow','Rematore con elastico','🎗️','pull','band',2,'12','In piedi o seduto, schiena neutra.',{pat:'hpull'}),
+ E('bicep','Curl manubri da seduto','💪','arms','db',2,'12','Schienale appoggiato.',{pat:'bicep',load:1}),
+ E('tri','Tricipiti ai cavi','⬇️','arms','cable',2,'12','Gomiti fermi ai fianchi.',{pat:'tricep',load:1}),
+ E('ohp','Spinte sopra la testa','🙆','push','db',2,'10','Senza inarcare.',{pat:'vpush',no:['back','shoulder'],load:1}),
  E('ham','Allungamento posteriori supino','🧘','cool',null,1,'30 s per lato','Gamba su, senza forzare.'),
  E('pec','Allungamento pettorali','🚪','cool',null,1,'30 s per lato','Avambraccio allo stipite.'),
  E('calf','Allungamento polpacci','🦶','cool',null,1,'30 s per lato','Mani al muro, tallone a terra.')
@@ -38,36 +39,60 @@ function phase(start,end,today){
  const k=week<=2?0:week<=Math.round(total*.55)?1:2;
  return {week,total,k,name:['Tecnica e costanza','Forza graduale','Volume e verifica'][k]};
 }
-function allowed(x,profile,equip){
- if(x.eq&&!equip.includes(x.eq))return false;
- if(x.clear&&!profile.cleared)return false;
- if(x.back&&profile.limits.includes('back'))return false;
- if(x.knee&&profile.limits.includes('knee'))return false;
- if(x.shoulder&&profile.limits.includes('shoulder'))return false;
- return true;
+// ⛔ escluso, ⚠️ serve ok medico, ✅ ok
+function status(x,profile){
+ if(x.no.some(l=>profile.limits.includes(l)))return 'no';
+ if(!profile.cleared&&x.ask.some(l=>profile.limits.includes(l)))return 'ask';
+ return 'ok';
 }
-// Giorni di forza e leggeri alternati: con 5 giorni -> lun, mer, ven forza.
-function dayType(n,dateStr){
- const wd=new Date(parseDay(dateStr)).getUTCDay();
- if(n<=3)return 'strength';
- return [1,3,5].includes(wd)?'strength':'light';
+function library(equip){
+ const mine=(typeof MACHINES!=='undefined'?MACHINES:[]).filter(m=>equip.includes(m.code)).map(machineEx);
+ const pats=new Set(mine.map(x=>x.pat));
+ // se c'è la macchina Precor, la voce generica equivalente non serve
+ return mine.concat(LIB.filter(x=>!x.eq||equip.includes(x.eq)).filter(x=>!(x.load&&pats.has(x.pat))));
+}
+const allowed=(x,profile,equip)=>(!x.eq||equip.includes(x.eq))&&status(x,profile)==='ok';
+const trainDays=n=>({2:[2,4],3:[1,3,5],4:[1,2,3,5],5:[1,2,3,4,5]})[n];
+const weekday=s=>new Date(parseDay(s)).getUTCDay();
+function dayType(n,dateStr){return n<=3||[1,3,5].includes(weekday(dateStr))?'strength':'light'}
+function nextDays(n,from,count){
+ const out=[];let t=parseDay(from);
+ while(out.length<count){t+=DAY;const d=new Date(t);if(trainDays(n).includes(d.getUTCDay()))out.push(d.toISOString().slice(0,10))}
+ return out;
+}
+const rotate=(l,n)=>l.length?l.slice(n%l.length).concat(l.slice(0,n%l.length)):l;
+// Un esercizio per schema di movimento, alternando tra quelli disponibili; poi si riempie.
+function byPattern(pool,pats,n,seed){
+ const out=[];
+ for(const p of pats){if(out.length>=n)break;const l=pool.filter(x=>x.pat===p).sort((a,b)=>(b.load||0)-(a.load||0));
+  const loaded=l.filter(x=>x.load),use=loaded.length?loaded:l;if(use.length)out.push(use[seed%use.length])}
+ for(const x of pool){if(out.length>=n)break;if(!out.includes(x))out.push(x)}
+ return out;
 }
 function buildSession({profile,equip,minutes,type,k,seed}){
- const ok=LIB.filter(x=>allowed(x,profile,equip));
- const pick=(kind,n)=>{const l=ok.filter(x=>x.kind===kind);if(!l.length)return [];
-  // macchine per prime, poi il resto; il core ruota
-  const s=kind==='core'?l.slice(seed%l.length).concat(l.slice(0,seed%l.length)):[...l].sort((a,b)=>(b.load||0)-(a.load||0));
-  return s.slice(0,n)};
+ const ok=library(equip).filter(x=>status(x,profile)==='ok');
+ const kind=c=>ok.filter(x=>x.kind===c);
  const big=minutes>=60, mid=minutes>=45;
- let list=[...pick('warm',1)];
+ const list=[...kind('warm').slice(0,1)];
+ const core=rotate(kind('core'),seed);
  if(type==='strength'){
-  list.push(...pick('core',mid?2:1),...pick('legs',big?3:2),...pick('push',1),...pick('pull',big?2:1),...pick('arms',big&&k>0?2:0));
+  list.push(...core.slice(0,mid?2:1));
+  list.push(...byPattern(kind('legs'),rotate(['quad','ham','glute','hip','calf'],seed),big?3:2,seed));
+  list.push(...byPattern(kind('push'),['hpush','vpush'],1,seed));
+  list.push(...byPattern(kind('pull'),mid?['hpull','vpull']:[seed%2?'vpull':'hpull'],mid?2:1,seed));
+  if(big&&k>0)list.push(...byPattern(kind('arms'),['bicep','tricep','shoulder'],2,seed));
  }else{
-  list.push(...pick('core',big?4:3),...pick('legs',mid?2:1));
+  list.push(...core.slice(0,big?4:3),...rotate(kind('legs').filter(x=>!x.load),seed).slice(0,mid?2:1));
  }
- list.push(...pick('cool',mid?2:1));
- if(type==='light'){const w=list[0];if(w)list.push({...w,id:w.id+'2',reps:big?'15 min':'8 min'});}
+ list.push(...kind('cool').slice(0,mid?2:1));
+ if(type==='light'&&list[0]?.kind==='warm')list.push({...list[0],id:list[0].id+'2',reps:big?'15 min':'8 min'});
  return list.map(x=>({...x,sets:(k===2&&type==='strength'&&x.load)?3:x.sets}));
+}
+// Alternativa se la macchina è occupata: stesso schema, poi stesso gruppo.
+function swap(x,used,profile,equip){
+ const pool=library(equip).concat(LIB.filter(g=>g.load&&equip.includes(g.eq)))
+  .filter(y=>y.kind===x.kind&&!used.includes(y.id)&&status(y,profile)==='ok');
+ return pool.find(y=>y.pat&&y.pat===x.pat)||pool[0]||null;
 }
 // Suggerimento carico dall'ultima volta.
 function suggest(history,id){
@@ -83,4 +108,4 @@ function suggest(history,id){
  }
  return null;
 }
-if(typeof module!=='undefined')module.exports={LIB,EQUIP,phase,allowed,dayType,buildSession,suggest};
+if(typeof module!=='undefined')module.exports={LIB,EQUIP,phase,allowed,status,library,dayType,nextDays,buildSession,swap,suggest};
