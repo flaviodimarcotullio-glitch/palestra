@@ -69,11 +69,12 @@ function byPattern(pool,pats,n,seed){
  for(const x of pool){if(out.length>=n)break;if(!out.includes(x))out.push(x)}
  return out;
 }
-function buildSession({profile,equip,minutes,type,k,seed}){
- const ok=library(equip).filter(x=>status(x,profile)==='ok');
+function buildSession({profile,equip,minutes,type,k,seed,blocked={}}){
+ const ok=library(equip).filter(x=>status(x,profile)==='ok'&&!blocked[x.id]);
  const kind=c=>ok.filter(x=>x.kind===c);
  const big=minutes>=60, mid=minutes>=45;
  const list=[...kind('warm').slice(0,1)];
+ if(minutes<30)return [...list.map(x=>({...x,reps:'5 min'})),...rotate(kind('core'),seed).slice(0,2),...kind('cool').slice(0,1)];
  const core=rotate(kind('core'),seed);
  if(type==='strength'){
   list.push(...core.slice(0,mid?2:1));
@@ -89,21 +90,22 @@ function buildSession({profile,equip,minutes,type,k,seed}){
  return list.map(x=>({...x,sets:(k===2&&type==='strength'&&x.load)?3:x.sets}));
 }
 // Alternativa se la macchina è occupata: stesso schema, poi stesso gruppo.
-function swap(x,used,profile,equip){
+function swap(x,used,profile,equip,blocked={}){
  const pool=library(equip).concat(LIB.filter(g=>g.load&&equip.includes(g.eq)))
-  .filter(y=>y.kind===x.kind&&!used.includes(y.id)&&status(y,profile)==='ok');
+  .filter(y=>y.kind===x.kind&&!used.includes(y.id)&&!blocked[y.id]&&status(y,profile)==='ok');
  return pool.find(y=>y.pat&&y.pat===x.pat)||pool[0]||null;
 }
-// Suggerimento carico dall'ultima volta.
+// Suggerimento carico dall'ultima volta, esercizio per esercizio.
 function suggest(history,id){
  for(let i=history.length-1;i>=0;i--){
   const h=history[i], e=h.ex.find(x=>x.id===id);
   if(!e)continue;
   const w=Math.max(0,...e.sets.filter(s=>s.done).map(s=>+s.kg||0));
   if(!w)continue;
-  const pain=Math.max(h.back,h.knee), full=e.sets.every(s=>s.done);
-  if(pain>=4)return {kg:Math.round(w*.8*2)/2,why:'🔻'};
-  if(pain<=2&&h.effort<=6&&full)return {kg:w+2.5,why:'🔺'};
+  const pain=Math.max(h.back||0,h.knee||0), full=e.sets.every(s=>s.done);
+  if(pain>=4||h.after==='worse')return {kg:Math.round(w*.8*2)/2,why:'🔻'};
+  if(e.feel==='hard')return {kg:Math.round(w*.95*2)/2,why:'🔻'};
+  if(pain<=2&&e.feel==='easy'&&full)return {kg:Math.max(w+1,Math.round(w*1.05*2)/2),why:'🔺'};
   return {kg:w,why:'➡️'};
  }
  return null;
