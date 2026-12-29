@@ -83,6 +83,8 @@ function buildSession({profile,equip,minutes,type,k,seed,blocked={}}){
   list.push(...byPattern(kind('push'),['hpush','vpush'],1,seed));
   list.push(...byPattern(kind('pull'),mid?['hpull','vpull']:[seed%2?'vpull':'hpull'],mid?2:1,seed));
   if(big&&k>0)list.push(...byPattern(kind('arms'),['bicep','tricep','shoulder'],2,seed));
+  // con 60 minuti la forza non riempie l’ora: chiude con cardio leggero
+  if(big&&list[0]?.kind==='warm')list.push({...list[0],id:list[0].id+'2',reps:'15 min'});
  }else{
   list.push(...core.slice(0,big?4:3),...rotate(kind('legs').filter(x=>!x.load),seed).slice(0,mid?2:1));
  }

@@ -1,5 +1,5 @@
-const C='palestra-6';
-const F=['./','index.html','style.css','plan.js','catalog.js','coach.js','preset.js','app.js','manifest.webmanifest','icon-180.png','icon-512.png'];
+const C='palestra-7';
+const F=['./','index.html','style.css','plan.js','catalog.js','coach.js','preset.js','app.js','icons.js','manifest.webmanifest','icon-180.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x.startsWith('palestra-')).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 // rete prima, cache se offline
