@@ -94,10 +94,11 @@ function session(date,offset=0){
  if(date===isoDay()&&S.check?.date===date)list=adapt(list,S.check);
  return {ph,type,list};
 }
-const rows=l=>l.map(x=>`<div class="ex"><span class="ic" aria-hidden="true">${x.ic}</span><div><b>${esc(x.n)}</b><span class="mut">${x.sets} × ${x.reps}</span></div></div>`).join('');
+const rows=l=>l.map(x=>`<div class="ex">${thumb(x.id)||`<span class="ic" aria-hidden="true">${x.ic}</span>`}<div><b>${esc(x.n)}</b><span class="mut">${x.sets} × ${x.reps} · ${zone(x)}</span></div></div>`).join('');
+const thumb=id=>photo(id).replace('class="shot"','class="thumb"');
 function calLink(date,list){
  const d=date.replaceAll('-','');
- const q=new URLSearchParams({action:'TEMPLATE',text:'🏋️ Palestra',dates:`${d}T073000/${d}T${S.minutes===60?'083000':S.minutes===45?'081500':'080000'}`,details:list.map(x=>`${x.ic} ${x.n} ${x.sets}×${x.reps}`).join('\n')});
+ const q=new URLSearchParams({action:'TEMPLATE',text:'🏋️ Palestra',dates:`${d}T073000/${d}T${S.minutes===60?'083000':S.minutes===45?'081500':'080000'}`,details:list.map((x,i)=>`${i+1}. ${x.n} ${x.sets}×${x.reps} (${zone(x)})`).join('\n')});
  return 'https://calendar.google.com/calendar/render?'+q;
 }
 function weekStrip(today){
@@ -139,7 +140,7 @@ function todayView(){
   S.live={date:today,i:0,rest:0,type:S.minutes<30?'mini':s.type,ex:s.list.map(prep)};
   save();wake();render();scrollTo(0,0)};
 }
-function prep(x){const sg=x.load?suggest(S.history,x.id):null;return {...x,why:sg?.why||'',log:Array.from({length:x.sets},()=>({kg:sg?.kg??'',reps:parseInt(x.reps)||'',done:false}))}}
+function prep(x){const sg=x.load?suggest(S.history,x.id,x.assist):null;return {...x,why:sg?.why||'',log:Array.from({length:x.sets},()=>({kg:sg?.kg??'',reps:parseInt(x.reps)||'',done:false}))}}
 async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.live)wake()});
 function liveView(){
@@ -148,15 +149,17 @@ function liveView(){
  const x=L.ex[L.i];
  view.innerHTML=`<div class="bar" role="img" aria-label="Esercizio ${L.i+1} di ${L.ex.length}">${L.ex.map((_,i)=>`<i class="${i<L.i?'done':i===L.i?'now':''}"></i>`).join('')}</div>
  <h1><span aria-hidden="true">${x.ic}</span> ${esc(x.n)}</h1>
+ <p class="where">📍 ${zone(x)}</p>
  ${photo(x.id)}
- <div class="card"><b>${x.sets} × ${x.reps}</b>${x.muscles?` <span class="mut">· ${x.muscles}</span>`:''}<p>${x.cue}</p>${x.code?`<p class="mut">${x.code} · <a href="${x.url}" target="_blank" rel="noopener">📄 Scheda</a><br>Segui la targhetta sulla macchina.</p>`:''}${x.load?'<p class="mut">Fermati con 3-4 ripetizioni ancora in canna.</p>':''}</div>
- <div class="card">${x.load?`<div class="set mut"><span></span><span>kg ${x.why}</span><span>rip.</span><span></span></div>`:''}
+ <div class="card"><b>${x.sets} × ${x.reps}</b>${x.muscles?` <span class="mut">· ${x.muscles}</span>`:''}<p>${x.cue}</p>${x.load&&STEPS[x.pat]?`<ol class="steps">${STEPS[x.pat].map(t=>`<li>${t}</li>`).join('')}</ol>`:''}${x.code?`<p class="mut">${x.code} · <a href="${x.url}" target="_blank" rel="noopener">📄 Scheda</a><br>Segui la targhetta sulla macchina.</p>`:''}${x.load?'<p class="mut">Fermati con 3-4 ripetizioni ancora in canna.</p>':''}</div>
+ <div class="card">${x.load?`<div class="set mut"><span></span><span>kg ${x.assist?'aiuto ':''}${x.why}</span><span>rip.</span><span></span></div>`:''}
  ${x.log.map((s,i)=>`<div class="set"><b>${i+1}</b>${x.load?`<input aria-label="kg serie ${i+1}" inputmode="decimal" data-i="${i}" data-f="kg" value="${esc(s.kg)}"><input aria-label="ripetizioni serie ${i+1}" inputmode="numeric" data-i="${i}" data-f="reps" value="${esc(s.reps)}">`:'<span style="grid-column:span 2">Serie</span>'}<button type="button" data-done="${i}" aria-pressed="${s.done}" aria-label="Serie ${i+1} fatta">✓</button></div>`).join('')}</div>
  ${x.load?`<fieldset><legend>Com’era il peso?</legend>${chips('feel',[['easy','🟢 Facile'],['ok','🟡 Giusto'],['hard','🔴 Duro']],x.feel)}</fieldset>`:''}
  ${x.load||x.code?`<label for="note">⚙️ Le mie regolazioni</label><input id="note" value="${esc(S.notes[x.id])}" placeholder="es. sedile 4"><button type="button" id="snap" style="width:100%;margin:8px 0">📷 Foto della macchina</button><input id="cam" type="file" accept="image/*" hidden>`:''}
  <div class="card" id="restbox" hidden><div class="timer" id="clock" role="timer"></div><button type="button" class="pri" id="skip">⏭️ Salta recupero</button></div>
  <div class="row"><button type="button" id="prev" aria-label="Indietro">⬅️</button>${x.kind==='cool'?'':'<button type="button" id="swap">🔄 Occupata</button>'}<button type="button" id="quit">✖️ Esci</button></div>
  <button type="button" class="pri" id="next">${L.i===L.ex.length-1?'🏁 Fine':'➡️ Avanti'}</button>
+ ${L.ex[L.i+1]?`<p class="mut">Poi: <b>${esc(L.ex[L.i+1].n)}</b> · ${zone(L.ex[L.i+1])}</p>`:''}
  <button type="button" class="pri" id="pain" style="background:none;color:var(--bad);border-color:var(--bad)">🛑 Mi fa male</button>`;
  view.querySelectorAll('input[data-f]').forEach(el=>el.oninput=()=>{x.log[el.dataset.i][el.dataset.f]=el.value.replace(',','.');save()});
  // il peso della prima serie vale anche per le successive ancora vuote
@@ -199,18 +202,21 @@ function pathView(){
 }
 function gymView(){
  const g=S.gyms[S.gym],p=S.profile,line=g.line||'Vitality';
+ const loaded=S.gyms.some(x=>x.id===PRESET.id);
  const mark={ok:'✅',ask:'⚠️',no:'⛔'},word={ok:'consentita',ask:'serve ok medico',no:'esclusa'};
  const list=MACHINES.filter(m=>m.line===line);
  const generic=['chest','lat','row','press','curl','ext','cable'];
  const pickE=keys=>keys.map(k=>[k,EQUIP[k]]);
  view.innerHTML=`<h1>🏢 Palestra</h1>
  ${S.gyms.length>1?`<label for="sel">Attiva</label><select id="sel">${S.gyms.map((x,i)=>`<option value="${i}" ${i===S.gym?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}
+ ${loaded?'':'<button type="button" class="pri" id="preset">📥 Carica le macchine dalle foto</button>'}
+ ${g.id===PRESET.id?'<button type="button" class="pri" id="bulk">📷 Abbina le mie foto</button><input id="bulkf" type="file" accept="image/*" multiple hidden><p id="bulkr" class="mut" role="status"></p>':''}
  <label for="gn">Nome</label><input id="gn" value="${esc(g.name)}">
  <fieldset><legend>Cardio e accessori</legend>${chips('equip',pickE(Object.keys(EQUIP).filter(k=>!generic.includes(k))),g.equip,true)}</fieldset>
- <fieldset><legend>Macchine Precor</legend>${chips('line',[['Resolute','Resolute (RSL)'],['Vitality','Vitality (VSL)'],['Mie','📷 Le mie']],line)}
+ <fieldset><legend>Macchine Precor</legend>${chips('line',[['Resolute','Resolute (RSL)'],['Vitality','Vitality (VSL)'],['Mie','📷 Le mie'],['Foto','📍 Dalle foto']],line)}
  <p class="mut">✅ sì · ⚠️ dopo ok medico · ⛔ no per i tuoi limiti</p>
  <div class="row"><button type="button" id="all">Tutte</button><button type="button" id="none">Nessuna</button></div>
- <div class="card" data-group="equip" data-multi style="margin-top:8px">${list.map(m=>{const st=status(machineEx(m),p);return `<div class="mrow"><span role="img" aria-label="${word[st]}">${mark[st]}</span><button type="button" data-v="${m.code}" aria-pressed="${g.equip.includes(m.code)}">${m.name}<small>${m.line==='Mie'?'':m.code+' · '}${TYPES[m.type][3]}</small></button></div>`}).join('')||'<p class="mut">Nessuna, per ora.</p>'}</div></fieldset>
+ <div class="card" data-group="equip" data-multi style="margin-top:8px">${list.map(m=>{const st=status(machineEx(m),p);return `<div class="mrow"><span role="img" aria-label="${word[st]}">${mark[st]}</span><button type="button" data-v="${m.code}" aria-pressed="${g.equip.includes(m.code)}">${m.name}<small>${m.line==='Mie'||m.line==='Foto'?'':m.code+' · '}${TYPES[m.type][3]}</small></button></div>`}).join('')||'<p class="mut">Nessuna, per ora.</p>'}</div></fieldset>
  <details><summary>➕ Aggiungi una macchina (qualsiasi marca)</summary><label for="mn">Nome</label><input id="mn"><label for="mt">Cosa fa</label><select id="mt">${Object.entries(TYPE_NAMES).map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select><label for="mp">Foto (facoltativa)</label><input id="mp" type="file" accept="image/*"><button type="button" class="pri" id="madd">➕ Aggiungi</button></details>
  ${Object.keys(S.blocked).length?`<div class="card alert"><h2>🛑 Fermati per dolore</h2>${Object.entries(S.blocked).map(([id,b])=>`<div class="mrow"><span>${esc(b.n)}</span><button type="button" data-un="${esc(id)}">↩️ Riattiva</button></div>`).join('')}</div>`:''}
  <details><summary>Altre marche (macchine generiche)</summary><fieldset>${chips('equip',pickE(generic),g.equip,true)}</fieldset></details>
@@ -222,6 +228,11 @@ function gymView(){
  $('#madd').onclick=async()=>{const name=$('#mn').value.trim(),f=$('#mp').files[0];if(!name){$('#mn').focus();return}
   const m={code:'C'+Date.now(),name,type:$('#mt').value};if(f)try{S.photos[m.code]=await shrink(f)}catch{}
   S.custom.push(m);addMachine(m);g.equip.push(m.code);g.line='Mie';save();render()};
+ const pre=$('#preset');if(pre)pre.onclick=()=>{S.gyms.push(structuredClone(PRESET));S.gym=S.gyms.length-1;S.type=null;save();render()};
+ const bulk=$('#bulk');if(bulk){bulk.onclick=()=>$('#bulkf').click();$('#bulkf').onchange=async e=>{let ok=0,no=0;const seen=new Set();
+  for(const f of e.target.files){const id=PHOTO_MAP[(f.name.match(/IMG_(\d+)/i)||[])[1]];if(!id){no++;continue}
+   if(seen.has(id))continue;try{S.photos[id]=await shrink(f);seen.add(id);ok++}catch{no++}}
+  save();$('#bulkr').textContent=`✅ ${ok} abbinate${no?` · ❌ ${no} non riconosciute`:''}`}}
  $('#gn').oninput=e=>{g.name=e.target.value;save()};
  const sel=$('#sel');if(sel)sel.onchange=()=>{S.gym=+sel.value;save();render()};
  $('#ok').onclick=()=>go('today');

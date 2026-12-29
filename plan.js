@@ -49,7 +49,7 @@ function library(equip){
  const mine=(typeof MACHINES!=='undefined'?MACHINES:[]).filter(m=>equip.includes(m.code)).map(machineEx);
  const pats=new Set(mine.map(x=>x.pat));
  // se c'è la macchina Precor, la voce generica equivalente non serve
- return mine.concat(LIB.filter(x=>!x.eq||equip.includes(x.eq)).filter(x=>!(x.load&&pats.has(x.pat))));
+ return mine.concat(LIB.filter(x=>!x.eq||equip.includes(x.eq)).filter(x=>x.real||!(x.load&&pats.has(x.pat))));
 }
 const allowed=(x,profile,equip)=>(!x.eq||equip.includes(x.eq))&&status(x,profile)==='ok';
 const trainDays=n=>({2:[2,4],3:[1,3,5],4:[1,2,3,5],5:[1,2,3,4,5]})[n];
@@ -64,6 +64,7 @@ const rotate=(l,n)=>l.length?l.slice(n%l.length).concat(l.slice(0,n%l.length)):l
 // Un esercizio per schema di movimento, alternando tra quelli disponibili; poi si riempie.
 function byPattern(pool,pats,n,seed){
  const out=[];
+ pool=pool.filter(x=>!x.alt);
  for(const p of pats){if(out.length>=n)break;const l=pool.filter(x=>x.pat===p).sort((a,b)=>(b.load||0)-(a.load||0));
   const loaded=l.filter(x=>x.load),use=loaded.length?loaded:l;if(use.length)out.push(use[seed%use.length])}
  for(const x of pool){if(out.length>=n)break;if(!out.includes(x))out.push(x)}
@@ -75,7 +76,7 @@ function buildSession({profile,equip,minutes,type,k,seed,blocked={}}){
  const big=minutes>=60, mid=minutes>=45;
  const list=[...kind('warm').slice(0,1)];
  if(minutes<30)return [...list.map(x=>({...x,reps:'5 min'})),...rotate(kind('core'),seed).slice(0,2),...kind('cool').slice(0,1)];
- const core=rotate(kind('core'),seed);
+ const core=rotate(kind('core').filter(x=>!x.alt),seed);
  if(type==='strength'){
   list.push(...core.slice(0,mid?2:1));
   list.push(...byPattern(kind('legs'),rotate(['quad','ham','glute','hip','calf'],seed),big?3:2,seed));
@@ -96,13 +97,19 @@ function swap(x,used,profile,equip,blocked={}){
  return pool.find(y=>y.pat&&y.pat===x.pat)||pool[0]||null;
 }
 // Suggerimento carico dall'ultima volta, esercizio per esercizio.
-function suggest(history,id){
+function suggest(history,id,assist){
  for(let i=history.length-1;i>=0;i--){
   const h=history[i], e=h.ex.find(x=>x.id===id);
   if(!e)continue;
   const w=Math.max(0,...e.sets.filter(s=>s.done).map(s=>+s.kg||0));
   if(!w)continue;
   const pain=Math.max(h.back||0,h.knee||0), full=e.sets.every(s=>s.done);
+  // trazione assistita: i kg sono aiuto, quindi si ragiona al contrario
+  if(assist){
+   if(pain>=4||h.after==='worse'||e.feel==='hard')return {kg:Math.round(w*1.1*2)/2,why:'🔻'};
+   if(e.feel==='easy'&&full&&pain<=2)return {kg:Math.max(0,Math.min(w-1,Math.round(w*.95*2)/2)),why:'🔺'};
+   return {kg:w,why:'➡️'};
+  }
   if(pain>=4||h.after==='worse')return {kg:Math.round(w*.8*2)/2,why:'🔻'};
   if(e.feel==='hard')return {kg:Math.round(w*.95*2)/2,why:'🔻'};
   if(pain<=2&&e.feel==='easy'&&full)return {kg:Math.max(w+1,Math.round(w*1.05*2)/2),why:'🔺'};
