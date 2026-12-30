@@ -1,1 +1,3 @@
-# palestra
+# Palestra
+
+Progetto in pausa.
